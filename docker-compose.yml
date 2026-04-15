@@ -1,0 +1,94 @@
+services:
+  chain-a:
+    image: ghcr.io/foundry-rs/foundry:latest
+    command:
+      [
+        "anvil",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8545",
+        "--chain-id",
+        "1111",
+        "--mnemonic",
+        "test test test test test test test test test test test junk"
+      ]
+    ports:
+      - "8545:8545"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "sh",
+          "-c",
+          "cast chain-id --rpc-url http://localhost:8545"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  chain-b:
+    image: ghcr.io/foundry-rs/foundry:latest
+    command:
+      [
+        "anvil",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "9545",
+        "--chain-id",
+        "2222",
+        "--mnemonic",
+        "test test test test test test test test test test test junk"
+      ]
+    ports:
+      - "9545:9545"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "sh",
+          "-c",
+          "cast chain-id --rpc-url http://localhost:9545"
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  deployer:
+    build:
+      context: .
+      dockerfile: Dockerfile.deployer
+    env_file:
+      - .env
+    environment:
+      - CHAIN_A_RPC_URL=http://chain-a:8545
+      - CHAIN_B_RPC_URL=http://chain-b:9545
+      - CHAIN_A_DEPLOYMENT_FILE=/deployments/chain-a.json
+      - CHAIN_B_DEPLOYMENT_FILE=/deployments/chain-b.json
+    volumes:
+      - ./deployments:/deployments
+    depends_on:
+      chain-a:
+        condition: service_healthy
+      chain-b:
+        condition: service_healthy
+
+  relayer:
+    build: ./relayer
+    restart: on-failure
+    env_file:
+      - .env
+    environment:
+      - CHAIN_A_RPC_URL=http://chain-a:8545
+      - CHAIN_B_RPC_URL=http://chain-b:9545
+      - DB_PATH=/usr/src/app/data/processed_nonces.json
+      - CHAIN_A_DEPLOYMENT_FILE=/usr/src/app/deployments/chain-a.json
+      - CHAIN_B_DEPLOYMENT_FILE=/usr/src/app/deployments/chain-b.json
+    volumes:
+      - ./relayer_data:/usr/src/app/data
+      - ./deployments:/usr/src/app/deployments:ro
+      - ./.env:/usr/src/app/.env:ro
+    depends_on:
+      deployer:
+        condition: service_completed_successfully

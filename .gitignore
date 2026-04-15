@@ -1,0 +1,8 @@
+node_modules/
+artifacts/
+cache/
+.env
+relayer/node_modules/
+relayer/data/
+deployments/
+logs/

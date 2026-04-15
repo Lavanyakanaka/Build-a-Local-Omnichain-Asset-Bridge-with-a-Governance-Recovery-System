@@ -1,0 +1,12 @@
+FROM node:20-alpine
+
+WORKDIR /usr/src/app
+
+COPY package.json package-lock.json* ./
+RUN npm install
+
+COPY hardhat.config.js ./
+COPY contracts ./contracts
+COPY scripts ./scripts
+
+CMD ["npm", "run", "deploy:all"]
